@@ -2,12 +2,15 @@
   "name": "hotel-rate-comparator-backend",
   "private": true,
   "version": "0.1.0",
+  "engines": { "node": ">=22" },
   "scripts": {
     "build": "tsc",
     "temporal": "temporal server start-dev",
     "suppliers": "npm run build && node dist/suppliers.js",
     "worker": "npm run build && node dist/worker.js",
+    "api": "npm run build && node dist/server.js",
     "search": "node dist/search.js",
+    "test": "npm run build && node --test \"dist/**/*.test.js\"",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
@@ -18,6 +21,7 @@
     "express": "^5.3.0"
   },
   "devDependencies": {
+    "@temporalio/testing": "^1.28.0",
     "@types/express": "^5.0.6",
     "@types/node": "^26.6.12",
     "typescript": "^7.1.2"

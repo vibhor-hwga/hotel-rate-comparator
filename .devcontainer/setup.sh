@@ -14,6 +14,5 @@ tar -xzf "$tmp/$FILE" -C "$tmp" temporal
 sudo install -m 0755 "$tmp/temporal" /usr/local/bin/temporal
 temporal --version
 
-cd backend
-npm ci
-npm run build
+(cd backend && npm ci && npm run build)
+(cd frontend && npm ci)

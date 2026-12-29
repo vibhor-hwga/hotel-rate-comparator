@@ -1,0 +1,179 @@
+:root {
+  --ink: #17302b;
+  --muted: #55706a;
+  --line: #c9d6d2;
+  --page: #f3f7f5;
+  --accent: #0b6b57;
+  font-family: 'Segoe UI', system-ui, sans-serif;
+  line-height: 1.5;
+  color: var(--ink);
+  background: var(--page);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body,
+h1,
+h2,
+p {
+  margin: 0;
+}
+
+main {
+  max-width: 44rem;
+  margin: 0 auto;
+  padding: clamp(2rem, 8vh, 5rem) 1.25rem;
+}
+
+h1 {
+  font-size: 2rem;
+  line-height: 1.2;
+  text-wrap: balance;
+}
+
+.intro {
+  margin: 0.5rem 0 2rem;
+  color: var(--muted);
+}
+
+fieldset {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1rem;
+  margin: 0 0 1rem;
+  padding: 0;
+  border: 0;
+}
+
+.city {
+  grid-column: 1 / -1;
+}
+
+@media (max-width: 26rem) {
+  fieldset {
+    grid-template-columns: 1fr;
+  }
+}
+
+label {
+  display: grid;
+  gap: 0.35rem;
+  font-weight: 600;
+}
+
+input,
+button {
+  width: 100%;
+  min-height: 2.75rem;
+  border-radius: 6px;
+  font: inherit;
+}
+
+input {
+  padding: 0 0.75rem;
+  border: 1px solid var(--line);
+  color: inherit;
+  background: #fff;
+}
+
+input:disabled {
+  color: var(--muted);
+  background: transparent;
+}
+
+button {
+  border: 1px solid var(--accent);
+  color: #fff;
+  background: var(--accent);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+button:hover {
+  background: #095546;
+}
+
+button.secondary {
+  color: var(--accent);
+  background: transparent;
+}
+
+button.secondary:hover {
+  background: #e2ece9;
+}
+
+:focus-visible {
+  outline: 3px solid #6bb8a6;
+  outline-offset: 2px;
+}
+
+section {
+  margin-top: 2rem;
+}
+
+.loading {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.spinner {
+  width: 1.25rem;
+  height: 1.25rem;
+  border: 3px solid var(--line);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spinner {
+    animation-duration: 4s;
+  }
+}
+
+.result {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1.25rem;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fff;
+}
+
+.result p {
+  color: var(--muted);
+}
+
+.result .price {
+  color: var(--ink);
+  font-size: 1.75rem;
+  font-weight: 700;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+
+.price span {
+  display: block;
+  color: var(--muted);
+  font-size: 0.9rem;
+  font-weight: 400;
+}
+
+.error {
+  padding: 0.75rem 1rem;
+  border: 1px solid #e3b1a8;
+  border-radius: 6px;
+  color: #8a2415;
+  background: #fdf1ee;
+}
