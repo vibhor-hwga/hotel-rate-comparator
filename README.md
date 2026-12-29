@@ -1,0 +1,155 @@
+# Hotel Rate Comparator
+
+Search for a hotel by city and dates. The backend asks two suppliers for rates at the same time and returns the cheapest one, even when a supplier is slow, failing or empty. [Temporal](https://temporal.io) handles the retries, time limits and cancellation.
+
+**Stack:** React, Vite, Node.js, Express and the Temporal SDK, all in TypeScript.
+
+```
+React page ──► API ──► Temporal server ◄──► Worker ──► Supplier A
+ :5173        :3001        :7233                  └──► Supplier B
+                         Web UI :8233                     :4000
+```
+
+## Setup
+
+### GitHub Codespaces (nothing to install)
+
+On the repository page, switch to the branch you want, then choose **Code → Codespaces → Create codespace**. Node, the Temporal CLI and all dependencies are installed for you.
+
+### On your own machine
+
+You need Node.js 22 or later and the [Temporal CLI](https://docs.temporal.io/cli#install). Then, from the project folder:
+
+```bash
+(cd backend && npm ci)
+(cd frontend && npm ci)
+```
+
+On Windows, Smart App Control can block the Temporal CLI. If it does, use Codespaces or WSL.
+
+## Run
+
+Start each of these in its own terminal, from the project folder and in this order:
+
+| # | What | Command |
+|---|---|---|
+| 1 | Temporal server | `cd backend && npm run temporal` |
+| 2 | Mock suppliers | `cd backend && npm run suppliers` |
+| 3 | Temporal worker | `cd backend && npm run worker` |
+| 4 | API | `cd backend && npm run api` |
+| 5 | Web page | `cd frontend && npm run dev` |
+
+Open <http://localhost:5173> to search, and <http://localhost:8233> to see each workflow in the Temporal Web UI. In Codespaces, open both from the **Ports** tab.
+
+| City | Shows |
+|---|---|
+| Delhi | Supplier B is cheaper |
+| Mumbai | Supplier A is cheaper |
+| Goa | Same rate, so Supplier A |
+| Jaipur | Only Supplier B has a hotel |
+| Anything else | No hotels found |
+
+### Make a supplier misbehave
+
+Set `SUPPLIER_A_MODE` or `SUPPLIER_B_MODE` when starting the suppliers:
+
+```bash
+SUPPLIER_B_MODE=slow npm run suppliers
+```
+
+| Mode | Behaviour |
+|---|---|
+| `ok` | Answers normally (default) |
+| `error` | Always answers HTTP 500 |
+| `empty` | Answers with no hotels |
+| `slow` | Answers after 8 seconds |
+| `timeout` | Never answers |
+| `flaky` | Fails twice, then succeeds, and repeats |
+
+## Tests
+
+```bash
+cd backend && npm test
+```
+
+The first run downloads a temporary Temporal server. The tests use their own ports, so they can run alongside the app. GitHub Actions runs them, and builds the page, on every push.
+
+The scenarios are in [`workflows.test.ts`](backend/src/workflows.test.ts). They run the real workflow on a real Temporal server, with scripted suppliers.
+
+| Scenario | Expected result |
+|---|---|
+| Supplier A cheaper | A's rate |
+| Supplier B cheaper | B's rate |
+| Same rate | A's rate |
+| One supplier fails | The other's rate |
+| Both fail | An error, after three attempts each |
+| One is empty | The other's rate |
+| Both are empty | "No hotels found" |
+| One takes over 5 seconds | It is cancelled, and the other's rate is used |
+| Both take over 5 seconds | Both are cancelled, and an error is returned |
+| A fails twice, then succeeds | A's rate, on its third attempt |
+| User cancels midway | The workflow ends as cancelled, not failed |
+
+The other test files cover the rate comparison, the supplier calls, and every API response. One more test sends a search through the whole backend.
+
+## API
+
+`POST /api/search-hotels`
+
+```bash
+curl -X POST http://127.0.0.1:3001/api/search-hotels \
+  -H 'Content-Type: application/json' \
+  -d '{"city":"Delhi","checkIn":"2030-01-10","checkOut":"2030-01-12"}'
+```
+
+```json
+{ "hotel": { "hotelId": "B1", "name": "Lemon Tree", "price": 3900, "supplier": "Supplier B" } }
+```
+
+| Status | Meaning |
+|---|---|
+| 200 | The cheapest hotel, or `"hotel": null` with "No hotels found" |
+| 400 | The city or dates are invalid |
+| 409 | The search was cancelled from Temporal |
+| 500 | Unexpected failure |
+| 502 | Both suppliers failed |
+| 503 | Temporal is unreachable |
+| 504 | The search did not finish within 15 seconds, for example because no worker is running |
+
+Errors look like `{ "error": "Check-out must be after check-in." }`.
+
+## How it works
+
+The logic is in [`workflows.ts`](backend/src/workflows.ts):
+
+- **Parallel calls:** both suppliers are called at once. `Promise.allSettled` keeps one failure from failing the search.
+- **Retries:** each supplier gets up to three attempts, about one and then two seconds apart.
+- **Time limit:** five seconds in total, retries included. Whatever is still running is then cancelled, and any answer already received is used.
+- **Cancellation:** cancelling or leaving the page drops the request. The API then cancels the workflow, which cancels the supplier calls.
+
+| File in `backend/src` | Purpose |
+|---|---|
+| `workflows.ts` | Orchestrates the search |
+| `activities.ts` | Calls the suppliers over HTTP |
+| `compare.ts` | Picks the cheapest rate |
+| `worker.ts` | Runs the workflow and activities |
+| `app.ts`, `server.ts` | The API |
+| `validate.ts` | Checks the search input |
+| `suppliers.ts` | The two mock supplier APIs |
+| `search.ts` | Searches from the terminal: `npm run search -- Delhi` |
+
+## Assumptions
+
+- A search returns the single cheapest hotel, not the best rate for every hotel.
+- Prices are per night, in Indian rupees. The brief names neither.
+- If one supplier fails and the other has no hotels, the result is "No hotels found", because one supplier did answer.
+
+## Known limitations
+
+- The mock suppliers use fixed data. They receive the dates, but return the same rates for any dates.
+- A city must match by name. Case does not matter, but spelling does.
+- When one supplier is failing, the user waits for its retries, up to the five-second limit, even if the other has answered.
+- A cancelled supplier call can take up to about two seconds to stop, because it learns of the cancellation from its next heartbeat. The user does not wait for this.
+- The Temporal development server keeps its data in memory, so workflow history is lost when it stops.
+- The web page has no automated tests. GitHub Actions only checks that it builds.
+- This is set up for development only: it has no sign-in, rate limiting or production deployment.
