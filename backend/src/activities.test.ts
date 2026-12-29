@@ -30,7 +30,7 @@ afterEach(() => stopSuppliers());
 test('returns the hotels a supplier offers', async () => {
   await startSuppliers({});
   const hotels = await activityEnv().run(fetchSupplierA, input);
-  assert.deepEqual(hotels.map((hotel) => hotel.price), [9500, 4200]);
+  assert.deepEqual(hotels.map((hotel) => hotel.price), [18500, 21000]);
 });
 
 test('returns an empty list when a supplier has nothing', async () => {

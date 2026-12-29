@@ -233,7 +233,7 @@ test('the whole stack: API, workflow, activities and suppliers', { timeout: 60_0
       });
       assert.equal(res.status, 200);
       assert.deepEqual(await res.json(), {
-        hotel: { hotelId: 'B1', name: 'Lemon Tree', price: 3900, supplier: 'Supplier B' },
+        hotel: { hotelId: 'B-DEL-1', name: 'The Imperial', price: 17200, supplier: 'Supplier B' },
       });
     });
   } finally {

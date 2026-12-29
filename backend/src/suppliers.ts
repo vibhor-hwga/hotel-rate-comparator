@@ -9,29 +9,11 @@
 //   flaky    fails twice, then succeeds, and repeats
 import { setTimeout as sleep } from 'node:timers/promises';
 import express, { type Express } from 'express';
-import type { Hotel } from './types';
-
-type HotelsByCity = Record<string, Hotel[]>;
-
-const supplierA: HotelsByCity = {
-  delhi: [
-    { hotelId: 'A1', name: 'Taj Palace', price: 9500 },
-    { hotelId: 'A2', name: 'Lemon Tree', price: 4200 },
-  ],
-  mumbai: [{ hotelId: 'A3', name: 'Sea View', price: 7800 }],
-  goa: [{ hotelId: 'A4', name: 'Palm Beach', price: 5000 }],
-};
-
-const supplierB: HotelsByCity = {
-  delhi: [{ hotelId: 'B1', name: 'Lemon Tree', price: 3900 }], // B is cheaper
-  mumbai: [{ hotelId: 'B2', name: 'Sea View', price: 8100 }], // A is cheaper
-  goa: [{ hotelId: 'B3', name: 'Palm Beach', price: 5000 }], // a tie
-  jaipur: [{ hotelId: 'B4', name: 'Pink City Inn', price: 3100 }], // only B
-};
+import { hotelsByCity } from './hotels';
 
 const MODES = ['ok', 'error', 'empty', 'slow', 'timeout', 'flaky'];
 
-function addSupplier(app: Express, name: 'A' | 'B', hotelsByCity: HotelsByCity, mode = 'ok') {
+function addSupplier(app: Express, name: 'A' | 'B', mode = 'ok') {
   if (!MODES.includes(mode)) {
     throw new Error(`SUPPLIER_${name}_MODE must be one of: ${MODES.join(', ')}`);
   }
@@ -53,14 +35,14 @@ function addSupplier(app: Express, name: 'A' | 'B', hotelsByCity: HotelsByCity, 
       res.status(500).json({ error: 'Simulated failure' });
       return;
     }
-    res.json(mode === 'empty' ? [] : (hotelsByCity[city] ?? []));
+    res.json(mode === 'empty' ? [] : (hotelsByCity[city]?.[name] ?? []));
   });
 }
 
 export function createSuppliers(modes: { A?: string; B?: string } = {}) {
   const app = express();
-  addSupplier(app, 'A', supplierA, modes.A);
-  addSupplier(app, 'B', supplierB, modes.B);
+  addSupplier(app, 'A', modes.A);
+  addSupplier(app, 'B', modes.B);
   return app;
 }
 
