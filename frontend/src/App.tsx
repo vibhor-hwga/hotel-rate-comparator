@@ -1,19 +1,13 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { searchHotels, type Rate, type SearchInput } from './api';
+import { searchHotels, type SearchInput, type SearchResult } from './api';
+import { Results } from './Results';
 
 // The page is always in exactly one of these states.
 type State =
   | { status: 'idle' }
   | { status: 'loading' }
-  | { status: 'success'; hotel: Rate; search: SearchInput }
-  | { status: 'empty'; search: SearchInput }
+  | { status: 'done'; result: SearchResult; search: SearchInput }
   | { status: 'error'; message: string };
-
-const rupees = new Intl.NumberFormat('en-IN', {
-  style: 'currency',
-  currency: 'INR',
-  maximumFractionDigits: 0,
-});
 
 /** A YYYY-MM-DD date in the user's own time zone. */
 function isoDate(date: Date): string {
@@ -25,15 +19,6 @@ function isoDate(date: Date): string {
 function dayAfter(value: string): string {
   const [year, month, day] = value.split('-').map(Number);
   return isoDate(new Date(year, month - 1, day + 1));
-}
-
-/** 2027-02-10 becomes "10 Feb 2027". */
-function readableDate(value: string): string {
-  return new Date(`${value}T00:00`).toLocaleDateString('en-IN', {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-  });
 }
 
 export function App() {
@@ -58,8 +43,8 @@ export function App() {
     request.current = controller;
     setState({ status: 'loading' });
     try {
-      const hotel = await searchHotels(search, controller.signal);
-      setState(hotel ? { status: 'success', hotel, search } : { status: 'empty', search });
+      const result = await searchHotels(search, controller.signal);
+      setState({ status: 'done', result, search });
     } catch (err) {
       if (controller.signal.aborted) return;
       setState({ status: 'error', message: (err as Error).message });
@@ -119,27 +104,7 @@ export function App() {
             Comparing rates…
           </p>
         )}
-        {state.status === 'success' && (
-          <article className="result">
-            <div>
-              <h2>{state.hotel.name}</h2>
-              <p>
-                {state.search.city}, {readableDate(state.search.checkIn)} to{' '}
-                {readableDate(state.search.checkOut)}
-              </p>
-              <p>Offered by {state.hotel.supplier}</p>
-            </div>
-            <p className="price">
-              {rupees.format(state.hotel.price)}
-              <span>per night</span>
-            </p>
-          </article>
-        )}
-        {state.status === 'empty' && (
-          <p className="empty">
-            No hotels found in {state.search.city} for those dates. Try another city or dates.
-          </p>
-        )}
+        {state.status === 'done' && <Results result={state.result} search={state.search} />}
         {state.status === 'error' && (
           <p className="error" role="alert">
             {state.message}

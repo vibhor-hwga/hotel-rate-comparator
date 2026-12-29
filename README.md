@@ -1,6 +1,6 @@
 # Hotel Rate Comparator
 
-Search for a hotel by city and dates. The backend asks two suppliers for rates at the same time and returns the cheapest one, even when a supplier is slow, failing or empty. [Temporal](https://temporal.io) handles the retries, time limits and cancellation.
+Search for a hotel by city and dates. The backend asks two suppliers for rates at the same time and returns the cheapest one, even when a supplier is slow, failing or empty. The page also shows what each supplier offered, or why it had no rate. [Temporal](https://temporal.io) handles the retries, time limits and cancellation.
 
 **Stack:** React, Vite, Node.js, Express and the Temporal SDK, all in TypeScript.
 
@@ -113,8 +113,24 @@ curl -X POST http://127.0.0.1:3001/api/search-hotels \
 ```
 
 ```json
-{ "hotel": { "hotelId": "B-DEL-1", "name": "The Imperial", "price": 17200, "supplier": "Supplier B" } }
+{
+  "hotel": { "hotelId": "B-DEL-1", "name": "The Imperial", "price": 17200, "supplier": "Supplier B" },
+  "suppliers": [
+    {
+      "supplier": "Supplier A",
+      "status": "quoted",
+      "hotel": { "hotelId": "A-DEL-1", "name": "The Imperial", "price": 18500 }
+    },
+    {
+      "supplier": "Supplier B",
+      "status": "quoted",
+      "hotel": { "hotelId": "B-DEL-1", "name": "The Imperial", "price": 17200 }
+    }
+  ]
+}
 ```
+
+`suppliers` holds each supplier's cheapest hotel. A supplier with no offer has the status `empty`, `failed` or `timeout` instead.
 
 | Status | Meaning |
 |---|---|
@@ -153,7 +169,9 @@ The logic is in [`workflows.ts`](backend/src/workflows.ts):
 
 - A search returns the single cheapest hotel, not the best rate for every hotel.
 - Prices are per night, in Indian rupees. The brief names neither.
-- If one supplier fails and the other has no hotels, the result is "No hotels found", because one supplier did answer.
+- If one supplier fails and the other has no hotels, the result is "No hotels found", because one supplier did answer. The comparison still shows which supplier failed.
+- The comparison shows each supplier's cheapest hotel, so the two may be different hotels.
+- The stay total is the nightly price times the number of nights, with no taxes or fees.
 
 ## Known limitations
 

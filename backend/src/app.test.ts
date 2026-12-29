@@ -18,6 +18,8 @@ const day = (offset: number) =>
 const search = { city: 'Delhi', checkIn: day(7), checkOut: day(9) };
 const rate = { hotelId: 'B-DEL-1', name: 'The Imperial', price: 17200, supplier: 'Supplier B' };
 
+const suppliers = [{ supplier: 'Supplier A', status: 'failed' }];
+
 const result = mock.fn<() => Promise<unknown>>();
 const cancel = mock.fn(async () => {});
 const start = mock.fn(async (..._args: unknown[]) => ({ result, cancel }));
@@ -56,20 +58,20 @@ async function post(body: unknown, signal?: AbortSignal) {
 }
 
 test('returns the cheapest hotel', async () => {
-  result.mock.mockImplementation(async () => rate);
+  result.mock.mockImplementation(async () => ({ hotel: rate, suppliers }));
   assert.deepEqual(await post({ ...search, city: ' Delhi ' }), {
     status: 200,
-    body: { hotel: rate },
+    body: { hotel: rate, suppliers },
   });
   const options = start.mock.calls[0].arguments[1] as { args: unknown[] };
   assert.deepEqual(options.args, [search]); // the city was trimmed
 });
 
 test('says so when no hotels are found', async () => {
-  result.mock.mockImplementation(async () => null);
+  result.mock.mockImplementation(async () => ({ hotel: null, suppliers }));
   assert.deepEqual(await post(search), {
     status: 200,
-    body: { hotel: null, message: 'No hotels found' },
+    body: { hotel: null, suppliers, message: 'No hotels found' },
   });
 });
 

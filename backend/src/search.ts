@@ -29,7 +29,9 @@ async function main() {
       handle.cancel().catch((err) => console.error('Could not cancel:', err.message));
     });
 
-    console.log('Result:', (await handle.result()) ?? 'No hotels found');
+    const { hotel, suppliers } = await handle.result();
+    console.log('Result:', hotel ?? 'No hotels found');
+    console.log('Suppliers:', suppliers);
   } catch (err) {
     if (!(err instanceof WorkflowFailedError)) throw err;
     if (err.cause instanceof CancelledFailure) {

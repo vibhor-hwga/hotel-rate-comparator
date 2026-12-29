@@ -3,12 +3,13 @@ import {
   ApplicationFailure,
   CancellationScope,
   CancelledFailure,
+  isCancellation,
   proxyActivities,
 } from '@temporalio/workflow';
 // "import type" matters: we need the activity signatures, not their code.
 import type * as activities from './activities';
-import { cheapestRate } from './compare';
-import type { Rate, SearchInput } from './types';
+import { cheapestRate, quoteFrom } from './compare';
+import type { Hotel, SearchInput, SearchResult, SupplierName, SupplierQuote } from './types';
 
 // How long the user waits for suppliers in total, retries included.
 const SUPPLIER_DEADLINE = '5s';
@@ -22,7 +23,7 @@ const { fetchSupplierA, fetchSupplierB } = proxyActivities<typeof activities>({
   retry: { maximumAttempts: 3 },
 });
 
-export async function searchHotels(input: SearchInput): Promise<Rate | null> {
+export async function searchHotels(input: SearchInput): Promise<SearchResult> {
   // Both calls start now. At the deadline, the scope cancels whichever is still
   // running; allSettled keeps the answer we already have.
   const [a, b] = await CancellationScope.withTimeout(SUPPLIER_DEADLINE, () =>
@@ -35,13 +36,17 @@ export async function searchHotels(input: SearchInput): Promise<Rate | null> {
     throw new CancelledFailure('Search cancelled');
   }
 
-  // "Nobody answered" is an error. "Nobody has rooms" (null) is a normal result.
+  // "Nobody answered" is an error. "Nobody has rooms" is a normal result.
   if (a.status === 'rejected' && b.status === 'rejected') {
     throw ApplicationFailure.nonRetryable('Both suppliers failed', 'AllSuppliersFailed');
   }
 
-  return cheapestRate(
-    a.status === 'fulfilled' ? a.value : [],
-    b.status === 'fulfilled' ? b.value : [],
-  );
+  const suppliers = [toQuote('Supplier A', a), toQuote('Supplier B', b)];
+  return { hotel: cheapestRate(suppliers), suppliers };
+}
+
+function toQuote(supplier: SupplierName, outcome: PromiseSettledResult<Hotel[]>): SupplierQuote {
+  if (outcome.status === 'fulfilled') return quoteFrom(supplier, outcome.value);
+  // The user did not cancel (checked above), so a cancelled call hit the deadline.
+  return { supplier, status: isCancellation(outcome.reason) ? 'timeout' : 'failed' };
 }
