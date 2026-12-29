@@ -1,0 +1,19 @@
+{
+  "name": "hotel-rate-comparator",
+  "private": true,
+  "version": "0.1.0",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "setup": "npm ci && npm --prefix backend ci && npm --prefix frontend ci",
+    "prestart": "npm --prefix backend run build",
+    "start": "concurrently --kill-others --names temporal,suppliers,worker,api,web --prefix-colors auto \"temporal server start-dev\" \"node backend/dist/suppliers.js\" \"npm run start:worker\" \"node backend/dist/server.js\" \"npm --prefix frontend run dev\"",
+    "start:worker": "wait-on --timeout 60s tcp:127.0.0.1:7233 && node backend/dist/worker.js",
+    "test": "npm --prefix backend test"
+  },
+  "devDependencies": {
+    "concurrently": "^10.1.0",
+    "wait-on": "^9.5.1"
+  }
+}

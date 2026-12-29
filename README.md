@@ -10,36 +10,27 @@ React page ──► API ──► Temporal server ◄──► Worker ──►
                          Web UI :8233                     :4000
 ```
 
-## Setup
+## Quick start
 
-### GitHub Codespaces (nothing to install)
+**In GitHub Codespaces, with nothing to install:** on the repository page, choose **Code → Codespaces → Create codespace on main**. Wait for the setup to finish.
 
-On the repository page, switch to the branch you want, then choose **Code → Codespaces → Create codespace**. Node, the Temporal CLI and all dependencies are installed for you.
-
-### On your own machine
-
-You need Node.js 22 or later and the [Temporal CLI](https://docs.temporal.io/cli#install). Then, from the project folder:
+**On your own machine:** install Node.js 22 or later and the [Temporal CLI](https://docs.temporal.io/cli#install), then run this once from the project folder:
 
 ```bash
-(cd backend && npm ci)
-(cd frontend && npm ci)
+npm run setup
 ```
+
+Then start everything with one command:
+
+```bash
+npm start
+```
+
+Open <http://localhost:5173> to search, and <http://localhost:8233> to see each workflow in the Temporal Web UI. In Codespaces, open both from the **Ports** tab. Press `Ctrl+C` to stop everything.
 
 On Windows, Smart App Control can block the Temporal CLI. If it does, use Codespaces or WSL.
 
-## Run
-
-Start each of these in its own terminal, from the project folder and in this order:
-
-| # | What | Command |
-|---|---|---|
-| 1 | Temporal server | `cd backend && npm run temporal` |
-| 2 | Mock suppliers | `cd backend && npm run suppliers` |
-| 3 | Temporal worker | `cd backend && npm run worker` |
-| 4 | API | `cd backend && npm run api` |
-| 5 | Web page | `cd frontend && npm run dev` |
-
-Open <http://localhost:5173> to search, and <http://localhost:8233> to see each workflow in the Temporal Web UI. In Codespaces, open both from the **Ports** tab.
+## Try it
 
 Search for any of these cities:
 
@@ -61,10 +52,10 @@ The hotels are real, but the prices are invented for this project and are not ac
 
 ### Make a supplier misbehave
 
-Set `SUPPLIER_A_MODE` or `SUPPLIER_B_MODE` when starting the suppliers:
+Set `SUPPLIER_A_MODE` or `SUPPLIER_B_MODE` when starting the app. With this one, search Delhi and Supplier A's rate is used, because Supplier B takes too long:
 
 ```bash
-SUPPLIER_B_MODE=slow npm run suppliers
+SUPPLIER_B_MODE=slow npm start
 ```
 
 | Mode | Behaviour |
@@ -76,13 +67,25 @@ SUPPLIER_B_MODE=slow npm run suppliers
 | `timeout` | Never answers |
 | `flaky` | Fails twice, then succeeds, and repeats |
 
+### Run each part separately
+
+This lets you restart one part, such as the suppliers, without stopping the rest. Use one terminal for each, from the project folder and in this order:
+
+| # | What | Command |
+|---|---|---|
+| 1 | Temporal server | `cd backend && npm run temporal` |
+| 2 | Mock suppliers | `cd backend && npm run suppliers` |
+| 3 | Temporal worker | `cd backend && npm run worker` |
+| 4 | API | `cd backend && npm run api` |
+| 5 | Web page | `cd frontend && npm run dev` |
+
 ## Tests
 
 ```bash
-cd backend && npm test
+npm test
 ```
 
-The first run downloads a temporary Temporal server. The tests use their own ports, so they can run alongside the app. GitHub Actions runs them, and builds the page, on every push.
+The first run downloads a temporary Temporal server. The tests use their own ports, so they can run alongside the app. GitHub Actions runs them on every push. It also builds the page, then starts the whole app and sends it a search.
 
 The scenarios are in [`workflows.test.ts`](backend/src/workflows.test.ts). They run the real workflow on a real Temporal server, with scripted suppliers.
 
@@ -180,5 +183,5 @@ The logic is in [`workflows.ts`](backend/src/workflows.ts):
 - When one supplier is failing, the user waits for its retries, up to the five-second limit, even if the other has answered.
 - A cancelled supplier call can take up to about two seconds to stop, because it learns of the cancellation from its next heartbeat. The user does not wait for this.
 - The Temporal development server keeps its data in memory, so workflow history is lost when it stops.
-- The web page has no automated tests. GitHub Actions only checks that it builds.
+- The web page has no automated tests. GitHub Actions only checks that it builds and is served.
 - This is set up for development only: it has no sign-in, rate limiting or production deployment.

@@ -37,3 +37,35 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci
       - run: npm run build
+
+  # Follows the README on a clean machine: set up, start everything, search.
+  start:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: bash .devcontainer/setup.sh
+      - name: Start the app and search through the web page's address
+        run: |
+          npm start > app.log 2>&1 &
+          trap 'cat app.log' EXIT
+
+          search='{"city":"Delhi","checkIn":"2090-01-10","checkOut":"2090-01-12"}'
+          for attempt in $(seq 60); do
+            answer=$(curl -sf --max-time 20 http://localhost:5173/api/search-hotels \
+              -H 'Content-Type: application/json' -d "$search") && break
+            sleep 1
+          done
+          echo "$answer"
+          jq -e '.hotel.name == "The Imperial" and .hotel.supplier == "Supplier B"' <<< "$answer"
+          curl -sf http://localhost:5173 | grep -q '<div id="root">'
+          curl -sf -o /dev/null http://localhost:8233
+
+          pkill -TERM -f node_modules/.bin/concurrently
+          sleep 5
+          for port in 3001 4000 5173 7233 8233; do
+            if nc -z localhost "$port"; then echo "Port $port is still in use"; exit 1; fi
+          done
