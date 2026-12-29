@@ -1,19 +1,39 @@
 // WORKFLOWS: decide what happens. No network, files or databases in here.
-import { ApplicationFailure, proxyActivities } from '@temporalio/workflow';
+import {
+  ApplicationFailure,
+  CancellationScope,
+  CancelledFailure,
+  proxyActivities,
+} from '@temporalio/workflow';
 // "import type" matters: we need the activity signatures, not their code.
 import type * as activities from './activities';
 import { cheapestRate } from './compare';
 import type { Rate } from './types';
 
+// How long the user waits for suppliers in total, retries included.
+const SUPPLIER_DEADLINE = '5s';
+
 const { fetchSupplierA, fetchSupplierB } = proxyActivities<typeof activities>({
-  startToCloseTimeout: '5s', // limit for EACH attempt
+  // Safety net for one attempt. The deadline above normally ends it first.
+  startToCloseTimeout: '10s',
+  // The activity must check in this often. Its check-ins are also how it
+  // finds out that it was cancelled.
+  heartbeatTimeout: '2s',
   retry: { maximumAttempts: 3 },
 });
 
 export async function searchHotels(city: string): Promise<Rate | null> {
-  // Both calls start now. allSettled waits for both and never throws, so one
-  // failing supplier cannot sink the search (Promise.all would let it).
-  const [a, b] = await Promise.allSettled([fetchSupplierA(city), fetchSupplierB(city)]);
+  // Both calls start now. At the deadline, the scope cancels whichever is still
+  // running; allSettled keeps the answer we already have.
+  const [a, b] = await CancellationScope.withTimeout(SUPPLIER_DEADLINE, () =>
+    Promise.allSettled([fetchSupplierA(city), fetchSupplierB(city)]),
+  );
+
+  // allSettled also swallows the user's own cancellation, so check for it here.
+  // This looks at the whole workflow, not at the deadline scope above.
+  if (CancellationScope.current().consideredCancelled) {
+    throw new CancelledFailure('Search cancelled');
+  }
 
   // "Nobody answered" is an error. "Nobody has rooms" (null) is a normal result.
   if (a.status === 'rejected' && b.status === 'rejected') {
