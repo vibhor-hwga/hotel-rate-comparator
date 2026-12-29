@@ -1,12 +1,21 @@
 // Plain, deterministic logic: safe to call from a workflow, easy to test.
-import type { Hotel, Rate } from './types';
+import type { Hotel, Rate, SupplierName, SupplierQuote } from './types';
 
-export function cheapestRate(fromA: Hotel[], fromB: Hotel[]): Rate | null {
-  const rates: Rate[] = [
-    ...fromA.map((hotel) => ({ ...hotel, supplier: 'Supplier A' as const })),
-    ...fromB.map((hotel) => ({ ...hotel, supplier: 'Supplier B' as const })),
-  ];
-  if (rates.length === 0) return null;
-  // A's rates come first and "<" is strict, so Supplier A wins a tie.
-  return rates.reduce((best, rate) => (rate.price < best.price ? rate : best));
+/** A supplier's best offer, or "empty" if it has no hotels. */
+export function quoteFrom(supplier: SupplierName, hotels: Hotel[]): SupplierQuote {
+  if (hotels.length === 0) return { supplier, status: 'empty' };
+  const hotel = hotels.reduce((best, next) => (next.price < best.price ? next : best));
+  return { supplier, status: 'quoted', hotel };
+}
+
+/** The cheapest offer. On a tie the earlier quote wins, so pass Supplier A first. */
+export function cheapestRate(quotes: SupplierQuote[]): Rate | null {
+  let best: Rate | null = null;
+  for (const quote of quotes) {
+    if (quote.status !== 'quoted') continue;
+    if (!best || quote.hotel.price < best.price) {
+      best = { ...quote.hotel, supplier: quote.supplier };
+    }
+  }
+  return best;
 }

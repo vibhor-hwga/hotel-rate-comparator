@@ -132,28 +132,31 @@ function isCancelled(err: unknown) {
 describe('basic scenarios', { concurrency: true, timeout: 60_000 }, () => {
   test('Supplier A is cheaper: returns A', async () => {
     assert.deepEqual(await search(offers(300, 100), offers(200)), {
-      ...hotel(100),
-      supplier: 'Supplier A',
+      hotel: { ...hotel(100), supplier: 'Supplier A' },
+      suppliers: [
+        { supplier: 'Supplier A', status: 'quoted', hotel: hotel(100) },
+        { supplier: 'Supplier B', status: 'quoted', hotel: hotel(200) },
+      ],
     });
   });
 
   test('Supplier B is cheaper: returns B', async () => {
-    assert.deepEqual(await search(offers(300), offers(200)), {
-      ...hotel(200),
-      supplier: 'Supplier B',
-    });
+    const { hotel: best } = await search(offers(300), offers(200));
+    assert.deepEqual(best, { ...hotel(200), supplier: 'Supplier B' });
   });
 
   test('both have the same rate: returns A', async () => {
-    assert.equal((await search(offers(100), offers(100)))?.supplier, 'Supplier A');
+    assert.equal((await search(offers(100), offers(100))).hotel?.supplier, 'Supplier A');
   });
 
   test('A fails, B succeeds: returns B', async () => {
-    assert.equal((await search(alwaysFails(), offers(200)))?.supplier, 'Supplier B');
+    const { hotel: best, suppliers } = await search(alwaysFails(), offers(200));
+    assert.equal(best?.supplier, 'Supplier B');
+    assert.deepEqual(suppliers[0], { supplier: 'Supplier A', status: 'failed' });
   });
 
   test('A succeeds, B fails: returns A', async () => {
-    assert.equal((await search(offers(200), alwaysFails()))?.supplier, 'Supplier A');
+    assert.equal((await search(offers(200), alwaysFails())).hotel?.supplier, 'Supplier A');
   });
 
   test('both fail: returns an error after three attempts each', async () => {
@@ -163,12 +166,18 @@ describe('basic scenarios', { concurrency: true, timeout: 60_000 }, () => {
   });
 
   test('one is empty: returns the other', async () => {
-    assert.equal((await search(offers(), offers(200)))?.supplier, 'Supplier B');
-    assert.equal((await search(offers(200), offers()))?.supplier, 'Supplier A');
+    assert.equal((await search(offers(), offers(200))).hotel?.supplier, 'Supplier B');
+    assert.equal((await search(offers(200), offers())).hotel?.supplier, 'Supplier A');
   });
 
-  test('both are empty: returns null, meaning "No hotels found"', async () => {
-    assert.equal(await search(offers(), offers()), null);
+  test('both are empty: returns no hotel, meaning "No hotels found"', async () => {
+    assert.deepEqual(await search(offers(), offers()), {
+      hotel: null,
+      suppliers: [
+        { supplier: 'Supplier A', status: 'empty' },
+        { supplier: 'Supplier B', status: 'empty' },
+      ],
+    });
   });
 });
 
@@ -177,7 +186,9 @@ describe('advanced scenarios', { concurrency: true, timeout: 60_000 }, () => {
     const slow = neverAnswers();
     await withSearch(slow, offers(200), async (handle) => {
       const startedAt = Date.now();
-      assert.equal((await handle.result())?.supplier, 'Supplier B');
+      const { hotel: best, suppliers } = await handle.result();
+      assert.equal(best?.supplier, 'Supplier B');
+      assert.deepEqual(suppliers[0], { supplier: 'Supplier A', status: 'timeout' });
       const seconds = (Date.now() - startedAt) / 1000;
       assert.ok(seconds > 4 && seconds < 8, `took ${seconds}s, expected about 5s`);
       await slow.cancelled; // checked before the worker stops, which also cancels
@@ -194,7 +205,7 @@ describe('advanced scenarios', { concurrency: true, timeout: 60_000 }, () => {
 
   test('A fails twice, then succeeds: uses its result', async () => {
     const flaky = failsThenOffers(2, 100);
-    assert.equal((await search(flaky, offers(200)))?.supplier, 'Supplier A');
+    assert.equal((await search(flaky, offers(200))).hotel?.supplier, 'Supplier A');
     assert.equal(flaky.attempts, 3);
   });
 
@@ -232,9 +243,14 @@ test('the whole stack: API, workflow, activities and suppliers', { timeout: 60_0
         body: JSON.stringify(input),
       });
       assert.equal(res.status, 200);
-      assert.deepEqual(await res.json(), {
-        hotel: { hotelId: 'B-DEL-1', name: 'The Imperial', price: 17200, supplier: 'Supplier B' },
+      const { hotel: best, suppliers: quotes } = await res.json();
+      assert.deepEqual(best, {
+        hotelId: 'B-DEL-1',
+        name: 'The Imperial',
+        price: 17200,
+        supplier: 'Supplier B',
       });
+      assert.equal(quotes[0].hotel.price, 18500); // Supplier A's best offer
     });
   } finally {
     for (const server of [api, suppliers]) {

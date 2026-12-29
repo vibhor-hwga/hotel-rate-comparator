@@ -69,8 +69,8 @@ export function createApp(client: Client) {
       );
       if (callerLeft) cancel(); // they left while the workflow was starting
 
-      const hotel = await handle.result();
-      res.json(hotel ? { hotel } : { hotel: null, message: 'No hotels found' });
+      const result = await handle.result();
+      res.json(result.hotel ? result : { ...result, message: 'No hotels found' });
     } catch (err) {
       if (callerLeft) return; // nobody is listening any more
       const { status, error } = toHttpError(err);
