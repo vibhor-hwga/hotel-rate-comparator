@@ -42,7 +42,7 @@ function addSupplier(name: 'A' | 'B', hotelsByCity: HotelsByCity) {
 
   app.get(`/supplier${name}/hotels`, async (req, res) => {
     const city = String(req.query.city ?? '').trim().toLowerCase();
-    console.log(`[supplier ${name}] asked for "${city}"`);
+    console.log(`[supplier ${name}] asked for "${city}", ${req.query.checkIn} to ${req.query.checkOut}`);
     requests += 1;
     res.on('close', () => {
       if (!res.writableFinished) console.log(`[supplier ${name}] caller hung up`);

@@ -1,19 +1,25 @@
-// CLIENT: starts a workflow and waits for its result. The API will do this later.
+// CLIENT for the terminal: starts a workflow and waits for its result.
+// Usage: npm run search -- Delhi [checkIn] [checkOut]
 // Press Ctrl+C while it is waiting to cancel the workflow.
 import { randomUUID } from 'node:crypto';
 import { CancelledFailure, Client, Connection, WorkflowFailedError } from '@temporalio/client';
 import { TASK_QUEUE } from './types';
 import { searchHotels } from './workflows';
 
+function daysFromNow(days: number): string {
+  return new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
+}
+
 async function main() {
-  const city = process.argv[2] ?? 'Delhi';
+  const [city = 'Delhi', checkIn = daysFromNow(7), checkOut = daysFromNow(8)] =
+    process.argv.slice(2);
   const connection = await Connection.connect(); // localhost:7233 by default
   try {
     const client = new Client({ connection });
     const handle = await client.workflow.start(searchHotels, {
       taskQueue: TASK_QUEUE,
       workflowId: `hotel-search-${randomUUID()}`,
-      args: [city],
+      args: [{ city, checkIn, checkOut }],
     });
     console.log(`Started ${handle.workflowId}`);
 

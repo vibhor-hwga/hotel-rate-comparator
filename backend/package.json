@@ -7,6 +7,7 @@
     "temporal": "temporal server start-dev",
     "suppliers": "npm run build && node dist/suppliers.js",
     "worker": "npm run build && node dist/worker.js",
+    "api": "npm run build && node dist/server.js",
     "search": "node dist/search.js",
     "typecheck": "tsc --noEmit"
   },

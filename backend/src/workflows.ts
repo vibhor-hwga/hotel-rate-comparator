@@ -8,7 +8,7 @@ import {
 // "import type" matters: we need the activity signatures, not their code.
 import type * as activities from './activities';
 import { cheapestRate } from './compare';
-import type { Rate } from './types';
+import type { Rate, SearchInput } from './types';
 
 // How long the user waits for suppliers in total, retries included.
 const SUPPLIER_DEADLINE = '5s';
@@ -22,11 +22,11 @@ const { fetchSupplierA, fetchSupplierB } = proxyActivities<typeof activities>({
   retry: { maximumAttempts: 3 },
 });
 
-export async function searchHotels(city: string): Promise<Rate | null> {
+export async function searchHotels(input: SearchInput): Promise<Rate | null> {
   // Both calls start now. At the deadline, the scope cancels whichever is still
   // running; allSettled keeps the answer we already have.
   const [a, b] = await CancellationScope.withTimeout(SUPPLIER_DEADLINE, () =>
-    Promise.allSettled([fetchSupplierA(city), fetchSupplierB(city)]),
+    Promise.allSettled([fetchSupplierA(input), fetchSupplierB(input)]),
   );
 
   // allSettled also swallows the user's own cancellation, so check for it here.

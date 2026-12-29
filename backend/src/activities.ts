@@ -1,10 +1,11 @@
 // ACTIVITIES: do the work. Network calls are allowed, and so is failing.
 import { Context } from '@temporalio/activity';
-import type { Hotel } from './types';
+import type { Hotel, SearchInput } from './types';
 
-async function fetchHotels(supplier: 'A' | 'B', city: string): Promise<Hotel[]> {
+async function fetchHotels(supplier: 'A' | 'B', input: SearchInput): Promise<Hotel[]> {
   const context = Context.current();
-  const url = `http://127.0.0.1:4000/supplier${supplier}/hotels?city=${encodeURIComponent(city)}`;
+  const query = new URLSearchParams({ ...input });
+  const url = `http://127.0.0.1:4000/supplier${supplier}/hotels?${query}`;
 
   // Tell Temporal "still alive". The reply carries any cancellation request.
   const heartbeat = setInterval(() => context.heartbeat(), 500);
@@ -20,10 +21,10 @@ async function fetchHotels(supplier: 'A' | 'B', city: string): Promise<Hotel[]> 
 }
 
 // Two separate activities, so each has its own retries and its own history.
-export async function fetchSupplierA(city: string): Promise<Hotel[]> {
-  return fetchHotels('A', city);
+export async function fetchSupplierA(input: SearchInput): Promise<Hotel[]> {
+  return fetchHotels('A', input);
 }
 
-export async function fetchSupplierB(city: string): Promise<Hotel[]> {
-  return fetchHotels('B', city);
+export async function fetchSupplierB(input: SearchInput): Promise<Hotel[]> {
+  return fetchHotels('B', input);
 }
