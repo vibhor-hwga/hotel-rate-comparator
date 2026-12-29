@@ -5,7 +5,8 @@ import type { Hotel, SearchInput } from './types';
 async function fetchHotels(supplier: 'A' | 'B', input: SearchInput): Promise<Hotel[]> {
   const context = Context.current();
   const query = new URLSearchParams({ ...input });
-  const url = `http://127.0.0.1:4000/supplier${supplier}/hotels?${query}`;
+  const baseUrl = process.env.SUPPLIER_URL ?? 'http://127.0.0.1:4000';
+  const url = `${baseUrl}/supplier${supplier}/hotels?${query}`;
 
   // Tell Temporal "still alive". The reply carries any cancellation request.
   const heartbeat = setInterval(() => context.heartbeat(), 500);

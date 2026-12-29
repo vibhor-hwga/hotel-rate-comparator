@@ -8,7 +8,7 @@
 //   timeout  never answers
 //   flaky    fails twice, then succeeds, and repeats
 import { setTimeout as sleep } from 'node:timers/promises';
-import express from 'express';
+import express, { type Express } from 'express';
 import type { Hotel } from './types';
 
 type HotelsByCity = Record<string, Hotel[]>;
@@ -30,10 +30,8 @@ const supplierB: HotelsByCity = {
 };
 
 const MODES = ['ok', 'error', 'empty', 'slow', 'timeout', 'flaky'];
-const app = express();
 
-function addSupplier(name: 'A' | 'B', hotelsByCity: HotelsByCity) {
-  const mode = process.env[`SUPPLIER_${name}_MODE`] ?? 'ok';
+function addSupplier(app: Express, name: 'A' | 'B', hotelsByCity: HotelsByCity, mode = 'ok') {
   if (!MODES.includes(mode)) {
     throw new Error(`SUPPLIER_${name}_MODE must be one of: ${MODES.join(', ')}`);
   }
@@ -59,7 +57,17 @@ function addSupplier(name: 'A' | 'B', hotelsByCity: HotelsByCity) {
   });
 }
 
-addSupplier('A', supplierA);
-addSupplier('B', supplierB);
+export function createSuppliers(modes: { A?: string; B?: string } = {}) {
+  const app = express();
+  addSupplier(app, 'A', supplierA, modes.A);
+  addSupplier(app, 'B', supplierB, modes.B);
+  return app;
+}
 
-app.listen(4000, '127.0.0.1', () => console.log('Suppliers on http://127.0.0.1:4000'));
+// Only listen when started directly, not when a test imports this file.
+if (require.main === module) {
+  createSuppliers({
+    A: process.env.SUPPLIER_A_MODE,
+    B: process.env.SUPPLIER_B_MODE,
+  }).listen(4000, '127.0.0.1', () => console.log('Suppliers on http://127.0.0.1:4000'));
+}
