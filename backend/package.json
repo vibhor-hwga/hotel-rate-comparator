@@ -1,0 +1,25 @@
+{
+  "name": "hotel-rate-comparator-backend",
+  "private": true,
+  "version": "0.1.0",
+  "scripts": {
+    "build": "tsc",
+    "temporal": "temporal server start-dev",
+    "suppliers": "npm run build && node dist/suppliers.js",
+    "worker": "npm run build && node dist/worker.js",
+    "search": "node dist/search.js",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@temporalio/activity": "^1.28.0",
+    "@temporalio/client": "^1.28.0",
+    "@temporalio/worker": "^1.28.0",
+    "@temporalio/workflow": "^1.28.0",
+    "express": "^5.3.0"
+  },
+  "devDependencies": {
+    "@types/express": "^5.0.6",
+    "@types/node": "^26.6.12",
+    "typescript": "^7.1.2"
+  }
+}

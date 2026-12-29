@@ -1,0 +1,11 @@
+{
+  "name": "Hotel Rate Comparator",
+  "image": "mcr.microsoft.com/devcontainers/typescript-node:24-bookworm",
+  "postCreateCommand": "bash .devcontainer/setup.sh",
+  "forwardPorts": [8233, 4000],
+  "portsAttributes": {
+    "8233": { "label": "Temporal Web UI", "onAutoForward": "notify" },
+    "4000": { "label": "Mock suppliers", "onAutoForward": "silent" },
+    "7233": { "label": "Temporal server", "onAutoForward": "ignore" }
+  }
+}
