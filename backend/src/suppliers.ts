@@ -1,21 +1,50 @@
-// A fake external hotel API. It knows nothing about Temporal.
+// Two fake external hotel APIs. They know nothing about Temporal.
+//
+// Set SUPPLIER_A_MODE or SUPPLIER_B_MODE to misbehave on purpose:
+//   ok (default) | error (HTTP 500) | empty (no hotels)
 import express from 'express';
 import type { Hotel } from './types';
 
-const hotelsByCity: Record<string, Hotel[]> = {
+type HotelsByCity = Record<string, Hotel[]>;
+
+const supplierA: HotelsByCity = {
   delhi: [
     { hotelId: 'A1', name: 'Taj Palace', price: 9500 },
     { hotelId: 'A2', name: 'Lemon Tree', price: 4200 },
   ],
   mumbai: [{ hotelId: 'A3', name: 'Sea View', price: 7800 }],
+  goa: [{ hotelId: 'A4', name: 'Palm Beach', price: 5000 }],
 };
 
+const supplierB: HotelsByCity = {
+  delhi: [{ hotelId: 'B1', name: 'Lemon Tree', price: 3900 }], // B is cheaper
+  mumbai: [{ hotelId: 'B2', name: 'Sea View', price: 8100 }], // A is cheaper
+  goa: [{ hotelId: 'B3', name: 'Palm Beach', price: 5000 }], // a tie
+  jaipur: [{ hotelId: 'B4', name: 'Pink City Inn', price: 3100 }], // only B
+};
+
+const MODES = ['ok', 'error', 'empty'];
 const app = express();
 
-app.get('/supplierA/hotels', (req, res) => {
-  const city = String(req.query.city ?? '').toLowerCase();
-  console.log(`[supplier A] asked for "${city}"`);
-  res.json(hotelsByCity[city] ?? []);
-});
+function addSupplier(name: 'A' | 'B', hotelsByCity: HotelsByCity) {
+  const mode = process.env[`SUPPLIER_${name}_MODE`] ?? 'ok';
+  if (!MODES.includes(mode)) {
+    throw new Error(`SUPPLIER_${name}_MODE must be one of: ${MODES.join(', ')}`);
+  }
+  console.log(`[supplier ${name}] mode: ${mode}`);
+
+  app.get(`/supplier${name}/hotels`, (req, res) => {
+    const city = String(req.query.city ?? '').trim().toLowerCase();
+    console.log(`[supplier ${name}] asked for "${city}"`);
+    if (mode === 'error') {
+      res.status(500).json({ error: 'Simulated failure' });
+      return;
+    }
+    res.json(mode === 'empty' ? [] : (hotelsByCity[city] ?? []));
+  });
+}
+
+addSupplier('A', supplierA);
+addSupplier('B', supplierB);
 
 app.listen(4000, '127.0.0.1', () => console.log('Suppliers on http://127.0.0.1:4000'));
