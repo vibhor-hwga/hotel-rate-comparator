@@ -16,7 +16,7 @@ import { createApp } from './app';
 const day = (offset: number) =>
   new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);
 const search = { city: 'Delhi', checkIn: day(7), checkOut: day(9) };
-const rate = { hotelId: 'B1', name: 'Lemon Tree', price: 3900, supplier: 'Supplier B' };
+const rate = { hotelId: 'B-DEL-1', name: 'The Imperial', price: 17200, supplier: 'Supplier B' };
 
 const result = mock.fn<() => Promise<unknown>>();
 const cancel = mock.fn(async () => {});

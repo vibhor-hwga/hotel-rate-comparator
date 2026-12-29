@@ -41,13 +41,23 @@ Start each of these in its own terminal, from the project folder and in this ord
 
 Open <http://localhost:5173> to search, and <http://localhost:8233> to see each workflow in the Temporal Web UI. In Codespaces, open both from the **Ports** tab.
 
-| City | Shows |
-|---|---|
-| Delhi | Supplier B is cheaper |
-| Mumbai | Supplier A is cheaper |
-| Goa | Same rate, so Supplier A |
-| Jaipur | Only Supplier B has a hotel |
-| Anything else | No hotels found |
+Search for any of these cities:
+
+| City | Shows | Cheapest rate |
+|---|---|---|
+| Delhi | Supplier B is cheaper | The Imperial, ₹17,200 |
+| Mumbai | Supplier A is cheaper | Trident Nariman Point, ₹14,800 |
+| Bengaluru | Supplier B is cheaper | ITC Gardenia, ₹13,200 |
+| Chennai | Supplier B is cheaper | ITC Grand Chola, ₹13,500 |
+| Hyderabad | Supplier A is cheaper | ITC Kohenur, ₹12,900 |
+| Kolkata | Only Supplier A has hotels | The Oberoi Grand, ₹12,800 |
+| Goa | Same rate, so Supplier A | Taj Fort Aguada Resort & Spa, ₹19,000 |
+| Jaipur | Supplier A is cheaper | The Oberoi Rajvilas, ₹45,000 |
+| Udaipur | Supplier B is cheaper | The Oberoi Udaivilas, ₹47,800 |
+| Agra | Only Supplier B has hotels | ITC Mughal, ₹11,200 |
+| Anywhere else | No hotels found | |
+
+The hotels are real, but the prices are invented for this project and are not actual rates. The project has no connection with the hotels.
 
 ### Make a supplier misbehave
 
@@ -103,7 +113,7 @@ curl -X POST http://127.0.0.1:3001/api/search-hotels \
 ```
 
 ```json
-{ "hotel": { "hotelId": "B1", "name": "Lemon Tree", "price": 3900, "supplier": "Supplier B" } }
+{ "hotel": { "hotelId": "B-DEL-1", "name": "The Imperial", "price": 17200, "supplier": "Supplier B" } }
 ```
 
 | Status | Meaning |
@@ -136,6 +146,7 @@ The logic is in [`workflows.ts`](backend/src/workflows.ts):
 | `app.ts`, `server.ts` | The API |
 | `validate.ts` | Checks the search input |
 | `suppliers.ts` | The two mock supplier APIs |
+| `hotels.ts` | The mock hotels and prices |
 | `search.ts` | Searches from the terminal: `npm run search -- Delhi` |
 
 ## Assumptions
@@ -147,7 +158,7 @@ The logic is in [`workflows.ts`](backend/src/workflows.ts):
 ## Known limitations
 
 - The mock suppliers use fixed data. They receive the dates, but return the same rates for any dates.
-- A city must match by name. Case does not matter, but spelling does.
+- A city must match by name. Case does not matter, but spelling does: use Bengaluru, not Bangalore.
 - When one supplier is failing, the user waits for its retries, up to the five-second limit, even if the other has answered.
 - A cancelled supplier call can take up to about two seconds to stop, because it learns of the cancellation from its next heartbeat. The user does not wait for this.
 - The Temporal development server keeps its data in memory, so workflow history is lost when it stops.
